@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>校园语音导览 Demo · GPS 电子围栏测试</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title" id="schoolTitle">校园语音导览 Demo</div>
+          <div class="brand-meta">
+            <span class="entry-badge" id="entryBadge">扫码触发</span>
+            <span class="entry-badge hidden" id="modeBadge">后端校验模式</span>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="stamp-pill" id="openStampBtn" aria-label="打开校园集章册">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="5" />
+          <path d="M8.2 12.9 7 22l5-3 5 3-1.2-9.1" />
+        </svg>
+        <span id="stampCountText">集章 0/5</span>
+      </button>
+    </header>
+
+    <!-- Live Location Verification Status Banner -->
+    <section class="status-banner locating" id="statusBanner" aria-live="polite">
+      <div class="status-left">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div>
+          <div class="status-title" id="statusTitle">正在核验校内位置…</div>
+          <div class="status-detail" id="statusDetail">请在浏览器弹出的定位提示中点击“允许”</div>
+        </div>
+      </div>
+      <button type="button" class="status-action hidden" id="statusRetryBtn">重测</button>
+    </section>
+
+    <!-- Spot Hero Card (Always Visible) -->
+    <article class="card">
+      <div class="hero-visual" id="heroVisual">
+        <!-- Rendered inline SVG per spot -->
+        <div class="hero-overlay-top">
+          <span class="spot-code-pill" id="spotCodePill">NO. 01</span>
+          <span class="spot-stamp-flag hidden" id="spotStampFlag">✓ 已点亮印章</span>
+        </div>
+      </div>
+      <div class="hero-body">
+        <div class="spot-eyebrow" id="spotEyebrow">CAMPUS GYMNASIUM</div>
+        <div class="spot-title-row">
+          <h1 class="spot-title" id="spotTitle">体育馆</h1>
+        </div>
+        <p class="spot-subtitle" id="spotSubtitle">文体活动与赛事中心 · 南区文体广场东侧</p>
+        <div class="tag-row" id="spotTags"></div>
+      </div>
+    </article>
+
+    <!-- State: Locating -->
+    <section class="card state-card" id="locatingCard">
+      <div class="radar-wrap" aria-hidden="true">
+        <span class="radar-ring"></span>
+        <span class="radar-ring delay"></span>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </svg>
+      </div>
+      <h2 class="state-title">正在确认您是否位于校园内</h2>
+      <p class="state-desc">本语音导览仅限校内实地参观时解锁播放。正在通过高精度 GPS（结合 Wi-Fi / 基站辅助定位）核验位置…</p>
+    </section>
+
+    <!-- State: Blocked (Off-campus) -->
+    <section class="card state-card hidden" id="blockedCard">
+      <div class="state-icon blocked" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v4" />
+          <path d="M12 16h.01" />
+        </svg>
+      </div>
+      <h2 class="state-title">当前未处于校园导览范围内</h2>
+      <p class="state-desc">本语音导览仅限到校实地参观时收听，欢迎预约校园开放日，亲自走进校园体验。</p>
+      <div class="distance-chip" id="blockedDistanceChip">距离校内围栏中心 --</div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="blockedRetryBtn">重新定位核验</button>
+        <button type="button" class="btn btn-secondary hidden" id="blockedOpenLabBtn">校准学校坐标</button>
+      </div>
+
+      <div class="passcode-box">
+        <button type="button" class="passcode-toggle" id="blockedPasscodeToggle">
+          现场定位漂移？输入今日参观口令解锁
+        </button>
+        <div class="passcode-form hidden" id="blockedPasscodeForm">
+          <input type="text" inputmode="numeric" maxlength="12" class="passcode-input" id="blockedPasscodeInput" placeholder="请输入 4 位口令" />
+          <button type="button" class="btn btn-gold btn-sm" id="blockedPasscodeSubmit">解锁</button>
+        </div>
+        <div class="passcode-hint hidden" id="blockedPasscodeHint">演示默认口令：2026</div>
+        <div class="passcode-error hidden" id="blockedPasscodeError"></div>
+      </div>
+    </section>
+
+    <!-- State: GPS Permission Denied / Error -->
+    <section class="card state-card hidden" id="errorCard">
+      <div class="state-icon warning" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+      </div>
+      <h2 class="state-title" id="errorTitle">未能获取手机定位</h2>
+      <p class="state-desc" id="errorDesc">浏览器未授权定位权限，无法确认您是否在学校内。</p>
+      <ul class="tips-list" id="errorTips">
+        <li>iPhone Safari：点击地址栏左侧“大小 / 锁”图标 → 网站设置 → 位置 → 允许</li>
+        <li>微信内置浏览器：请检查手机系统设置 → 微信 → 位置权限是否已开启</li>
+        <li>Android 浏览器：在站点权限中允许获取位置信息，并开启手机定位开关</li>
+      </ul>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="errorRetryBtn">再次尝试定位</button>
+      </div>
+
+      <div class="passcode-box">
+        <button type="button" class="passcode-toggle" id="errorPasscodeToggle">
+          仍无法定位？输入今日参观口令解锁
+        </button>
+        <div class="passcode-form hidden" id="errorPasscodeForm">
+          <input type="text" inputmode="numeric" maxlength="12" class="passcode-input" id="errorPasscodeInput" placeholder="请输入 4 位口令" />
+          <button type="button" class="btn btn-gold btn-sm" id="errorPasscodeSubmit">解锁</button>
+        </div>
+        <div class="passcode-hint hidden" id="errorPasscodeHint">演示默认口令：2026</div>
+        <div class="passcode-error hidden" id="errorPasscodeError"></div>
+      </div>
+    </section>
+
+    <!-- State: Verified Content -->
+    <div id="verifiedContent" class="hidden">
+      <!-- Audio Player -->
+      <section class="card player-card">
+        <div class="player-head">
+          <span class="section-label">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+            </svg>
+            场馆语音讲解
+          </span>
+          <button type="button" class="speed-btn" id="speedBtn">1.0x</button>
+        </div>
+
+        <div id="realPlayerWrap">
+          <div class="player-main">
+            <button type="button" class="play-btn" id="playPauseBtn" aria-label="播放讲解">
+              <svg id="playIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="7,4 20,12 7,20" />
+              </svg>
+              <svg id="pauseIcon" class="hidden" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4.5" height="16" rx="1.2" />
+                <rect x="13.5" y="4" width="4.5" height="16" rx="1.2" />
+              </svg>
+            </button>
+            <div class="player-track-wrap">
+              <div class="waveform" id="waveform" aria-hidden="true">
+                <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+                <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+                <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+                <span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span><span class="wave-bar"></span>
+                <span class="wave-bar"></span><span class="wave-bar"></span>
+              </div>
+              <input type="range" min="0" max="100" value="0" step="0.1" class="seek-bar" id="seekBar" aria-label="播放进度" />
+              <div class="time-row">
+                <span id="currentTimeLabel">00:00</span>
+                <span id="durationLabel">00:39</span>
+              </div>
+            </div>
+          </div>
+          <audio id="guideAudio" preload="metadata" playsinline></audio>
+          <div class="player-notice hidden" id="playerNotice"></div>
+        </div>
+
+        <div id="placeholderAudioWrap" class="placeholder-audio-banner hidden"></div>
+      </section>
+
+      <!-- Transcript -->
+      <section class="card transcript-card">
+        <div class="transcript-head">
+          <span class="section-label">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="8" y1="13" x2="16" y2="13" />
+              <line x1="8" y1="17" x2="14" y2="17" />
+            </svg>
+            讲解文稿
+          </span>
+          <span class="transcript-tip" id="transcriptTip">点击段落可跳转播放</span>
+        </div>
+        <div class="transcript-list" id="transcriptList"></div>
+      </section>
+
+      <!-- Stamp CTA -->
+      <section class="card stamp-cta-card">
+        <div>
+          <div class="stamp-cta-title">校园集章打卡进行中</div>
+          <div class="stamp-cta-desc" id="stampCtaDesc">已点亮 1 / 5 个校园地标</div>
+        </div>
+        <button type="button" class="btn btn-gold btn-sm" id="ctaOpenStampBtn">查看印章册</button>
+      </section>
+    </div>
+
+    <footer class="page-footer">
+      <div id="footerModeText">静态演示模式 · 用于手机实地测试浏览器 GPS 电子围栏精度</div>
+    </footer>
+  </div>
+
+  <!-- Floating GPS Lab Button -->
+  <button type="button" class="lab-fab" id="openLabBtn">
+    <span class="lab-fab-dot pending" id="labFabDot"></span>
+    <span>GPS 定位测试实验室</span>
+  </button>
+
+  <!-- Stamp Book Drawer -->
+  <div class="backdrop hidden" id="stampModal" role="dialog" aria-modal="true" aria-labelledby="stampModalTitle">
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="stampModalTitle">校园集章打卡册</h2>
+        <button type="button" class="icon-close" id="closeStampBtn" aria-label="关闭">&times;</button>
+      </div>
+      <div class="sheet-body">
+        <div class="progress-wrap">
+          <div class="progress-head">
+            <span>探索进度</span>
+            <span id="modalProgressText">0 / 5</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="modalProgressFill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="stamp-grid" id="stampGrid"></div>
+
+        <div class="btn-row" style="margin-top: 12px; justify-content: space-between;">
+          <button type="button" class="btn btn-secondary btn-sm" id="previewCertBtn">预览集齐证书效果</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="resetStampsBtn">清空演示记录</button>
+        </div>
+
+        <div class="cert-card hidden" id="certCard">
+          <div class="cert-eyebrow">CAMPUS EXPLORER</div>
+          <div class="cert-title" id="certTitle">校园探索通关证明</div>
+          <div style="font-size: 12.5px; opacity: 0.9;">已完成全部 5 个校园地标打卡，可至校门口服务台核验领取纪念品</div>
+          <div class="cert-clock" id="certClock">2026-12-29 17:10:00</div>
+          <div class="cert-tip">动态实时时钟 · 防止截图复用</div>
+        </div>
+
+        <div class="stamp-note">
+          演示说明：点击上方地标卡片可快速切换预览（仅当前通过校内定位时会自动点亮印章）。正式部署时，各场馆由对应的二维码或 NFC 贴纸触发解锁。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GPS Lab Drawer -->
+  <div class="backdrop hidden" id="labModal" role="dialog" aria-modal="true" aria-labelledby="labModalTitle">
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="labModalTitle">GPS 定位测试实验室</h2>
+        <button type="button" class="icon-close" id="closeLabBtn" aria-label="关闭">&times;</button>
+      </div>
+      <div class="sheet-body">
+        <!-- Telemetry -->
+        <div class="lab-section">
+          <div class="lab-section-title">
+            <span>实时定位遥测</span>
+            <span id="labEnvBadge" style="font-size: 11px; color: var(--text-muted); font-weight: 600;">检测中</span>
+          </div>
+          <div class="telemetry-grid">
+            <div class="tel-cell">
+              <div class="tel-k">HTTPS 安全上下文</div>
+              <div class="tel-v" id="telHttps">--</div>
+            </div>
+            <div class="tel-cell">
+              <div class="tel-k">环境识别</div>
+              <div class="tel-v" id="telBrowser">--</div>
+            </div>
+            <div class="tel-cell wide">
+              <div class="tel-k">原始 GPS 坐标 (WGS-84)</div>
+              <div class="tel-v" id="telWgs">尚未获取</div>
+            </div>
+            <div class="tel-cell wide">
+              <div class="tel-k">转换后国测局坐标 (GCJ-02 / 高德腾讯)</div>
+              <div class="tel-v" id="telGcj">尚未获取</div>
+            </div>
+            <div class="tel-cell">
+              <div class="tel-k">定位精度 / 耗时</div>
+              <div class="tel-v" id="telAccuracy">--</div>
+            </div>
+            <div class="tel-cell">
+              <div class="tel-k">距中心 / 判定</div>
+              <div class="tel-v" id="telDistance">--</div>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top: 10px;">
+            <button type="button" class="btn btn-primary btn-sm" id="calibrateHereBtn">一键设为当前位置为学校中心</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="labReLocateBtn">立即重测</button>
+          </div>
+        </div>
+
+        <!-- Continuous Watch Mode -->
+        <div class="lab-section">
+          <div class="lab-section-title">
+            <span>室内/室外漂移观测（持续定位）</span>
+            <button type="button" class="chip-btn" id="toggleWatchBtn">开启持续追踪</button>
+          </div>
+          <div style="font-size: 11.5px; color: var(--text-muted);">
+            可拿着手机走进体育馆室内外走动，观察坐标精度与距离变化（最多保留最近 5 条采样）。
+          </div>
+          <div class="log-list" id="fixLogList">
+            <div class="log-item" style="justify-content: center; color: #7d8898;">暂无采样记录</div>
+          </div>
+        </div>
+
+        <!-- Manual Fence Config -->
+        <div class="lab-section">
+          <div class="lab-section-title">
+            <span>学校电子围栏参数</span>
+            <button type="button" class="chip-btn" id="resetFenceBtn">恢复默认</button>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="fenceLatInput">纬度 (lat)</label>
+              <input type="number" step="0.000001" id="fenceLatInput" />
+            </div>
+            <div class="field">
+              <label for="fenceLngInput">经度 (lng)</label>
+              <input type="number" step="0.000001" id="fenceLngInput" />
+            </div>
+            <div class="field">
+              <label for="fenceCsSelect">中心点坐标系</label>
+              <select id="fenceCsSelect">
+                <option value="WGS84">WGS-84（手机原生 GPS）</option>
+                <option value="GCJ02">GCJ-02（高德/腾讯拾取）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fenceRadiusInput">允许半径（米）</label>
+              <input type="number" min="20" max="10000" step="10" id="fenceRadiusInput" />
+            </div>
+          </div>
+          <div class="preset-row" id="radiusPresets">
+            <button type="button" class="chip-btn" data-radius="50">50m</button>
+            <button type="button" class="chip-btn" data-radius="100">100m</button>
+            <button type="button" class="chip-btn" data-radius="200">200m</button>
+            <button type="button" class="chip-btn" data-radius="500">500m</button>
+            <button type="button" class="chip-btn" data-radius="800">800m</button>
+            <button type="button" class="chip-btn" data-radius="1000">1000m</button>
+          </div>
+          <div style="margin-top: 10px;">
+            <button type="button" class="btn btn-primary btn-sm btn-block" id="applyFenceBtn">保存围栏并重新校验</button>
+          </div>
+        </div>
+
+        <!-- Quick Simulators -->
+        <div class="lab-section">
+          <div class="lab-section-title">快速状态模拟（演示用）</div>
+          <div class="sim-grid">
+            <button type="button" class="btn btn-secondary btn-sm" id="simInsideBtn">模拟：在校内 (25m)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="simOutsideBtn">模拟：在校外 (3.2km)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="simDeniedBtn">模拟：拒绝定位</button>
+            <button type="button" class="btn btn-primary btn-sm" id="simRealBtn">恢复真实 GPS 定位</button>
+          </div>
+        </div>
+
+        <!-- Shareable Link Generator -->
+        <div class="lab-section">
+          <div class="lab-section-title">生成分享测试 / 演示链接</div>
+          <label class="toggle-line">
+            <span>模拟 NFC 碰一碰入口参数（?entry=nfc）</span>
+            <input type="checkbox" id="shareNfcCheck" />
+          </label>
+          <div class="link-box">
+            <div class="link-box-label">1. 测试链接（保留 GPS 调试实验室）</div>
+            <div class="link-url" id="debugLinkText"></div>
+            <button type="button" class="btn btn-secondary btn-sm btn-block" id="copyDebugLinkBtn">复制测试链接</button>
+          </div>
+          <div class="link-box">
+            <div class="link-box-label">2. 领导 / 家长演示链接（隐藏调试栏）</div>
+            <div class="link-url" id="lockedLinkText"></div>
+            <button type="button" class="btn btn-gold btn-sm btn-block" id="copyLockedLinkBtn">复制演示链接</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="geo.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
