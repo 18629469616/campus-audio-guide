@@ -24,6 +24,10 @@
 
 > **默认演示参观口令**：`2026`（用于定位权限被拒绝或室内信号漂移时的兜底解锁）。
 
+- **默认学校中心坐标**：西安铁一中国际课程中心（黄渠头三路369号）  
+  `lat = 34.21518, lng = 109.0139`（`WGS-84`，默认半径 `500m`）
+- **体育馆多音色试听**：播放器内提供 4 档音色切换（`晓晓 · 温柔女声` 默认、`云希 · 阳光男声`、`云扬 · 专业讲解`、`原版音频`），点击即可实时对比并同步字幕时间戳。
+
 ## 两种部署模式的区别
 
 | 对比项 | GitHub Pages 静态演示版（当前在线） | 腾讯云香港 Node.js 后端版（`server/server.js`） |
@@ -40,10 +44,10 @@
 
 ```bash
 PORT=3000 \
-SCHOOL_LAT=34.265000 \
-SCHOOL_LNG=108.954000 \
+SCHOOL_LAT=34.21518 \
+SCHOOL_LNG=109.0139 \
 SCHOOL_RADIUS_M=500 \
-SCHOOL_COORD_SYSTEM=GCJ02 \
+SCHOOL_COORD_SYSTEM=WGS84 \
 FALLBACK_PASSCODE=2026 \
 AUDIO_TTL_SECONDS=600 \
 SIGNING_SECRET="请替换为随机长字符串" \
@@ -80,7 +84,10 @@ campus-audio-guide/
 ├── data.js             # 校园点位配置（含体育馆完整文字稿）
 ├── app.js              # 定位校验、播放器、跟读字幕、集章打卡与 GPS 调试实验室
 ├── assets/audio/
-│   └── gym.mp3         # 体育馆讲解音频（约 39s，231KB）
+│   ├── gym.mp3         # 体育馆讲解音频（默认：晓晓 · 温柔女声）
+│   ├── gym_yunxi.mp3   # 备选：云希 · 阳光男声
+│   ├── gym_yunyang.mp3 # 备选：云扬 · 专业讲解
+│   └── gym_original.mp3# 同事提供的原版音频（对比用）
 └── server/
     └── server.js       # 生产用零依赖 Node.js 后端（含 HMAC 签名与 Range 支持）
 ```

@@ -146,95 +146,7 @@ body {
   transform: scale(0.96);
 }
 
-/* Status Banner */
-.status-banner {
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  margin-bottom: 12px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12.5px;
-  border: 1px solid transparent;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.status-banner.locating {
-  background: #edf2fb;
-  color: var(--navy);
-  border-color: rgba(22, 50, 92, 0.12);
-}
-
-.status-banner.verified {
-  background: var(--green-soft);
-  color: var(--green);
-  border-color: rgba(19, 115, 51, 0.18);
-}
-
-.status-banner.blocked {
-  background: var(--red-soft);
-  color: var(--red);
-  border-color: rgba(179, 38, 30, 0.18);
-}
-
-.status-banner.warning {
-  background: var(--amber-soft);
-  color: var(--amber);
-  border-color: rgba(154, 91, 0, 0.2);
-}
-
-.status-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-}
-
-.status-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  margin-top: 5px;
-  flex-shrink: 0;
-  background: currentColor;
-}
-
-.status-banner.locating .status-dot {
-  animation: pulseDot 1.2s ease-in-out infinite;
-}
-
-@keyframes pulseDot {
-  0%, 100% { transform: scale(0.85); opacity: 0.45; }
-  50% { transform: scale(1.25); opacity: 1; }
-}
-
-.status-title {
-  font-weight: 700;
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-.status-detail {
-  font-size: 11.5px;
-  opacity: 0.88;
-  margin-top: 2px;
-  line-height: 1.4;
-}
-
-.status-action {
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid currentColor;
-  color: inherit;
-  border-radius: var(--radius-pill);
-  padding: 4px 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
+/* Status Banner removed for minimal single-location UI */
 
 /* Cards */
 .card {
@@ -582,6 +494,36 @@ body {
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.voice-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.voice-chip {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: #f8f9fb;
+  color: var(--navy);
+  border-radius: var(--radius-pill);
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.voice-chip:active {
+  transform: scale(0.96);
+}
+
+.voice-chip.active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
 }
 
 .player-main {

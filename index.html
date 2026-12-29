@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="format-detection" content="telephone=no" />
-  <title>校园语音导览 Demo · GPS 电子围栏测试</title>
+  <title>西安铁一中国际课程中心 · 语音导览</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -19,10 +19,9 @@
           </svg>
         </div>
         <div class="brand-text">
-          <div class="brand-title" id="schoolTitle">校园语音导览 Demo</div>
+          <div class="brand-title" id="schoolTitle">西安铁一中国际课程中心</div>
           <div class="brand-meta">
             <span class="entry-badge" id="entryBadge">扫码触发</span>
-            <span class="entry-badge hidden" id="modeBadge">后端校验模式</span>
           </div>
         </div>
       </div>
@@ -36,18 +35,6 @@
       </button>
     </header>
 
-    <!-- Live Location Verification Status Banner -->
-    <section class="status-banner locating" id="statusBanner" aria-live="polite">
-      <div class="status-left">
-        <span class="status-dot" aria-hidden="true"></span>
-        <div>
-          <div class="status-title" id="statusTitle">正在核验校内位置…</div>
-          <div class="status-detail" id="statusDetail">请在浏览器弹出的定位提示中点击“允许”</div>
-        </div>
-      </div>
-      <button type="button" class="status-action hidden" id="statusRetryBtn">重测</button>
-    </section>
-
     <!-- Spot Hero Card (Always Visible) -->
     <article class="card">
       <div class="hero-visual" id="heroVisual">
@@ -58,12 +45,12 @@
         </div>
       </div>
       <div class="hero-body">
-        <div class="spot-eyebrow" id="spotEyebrow">CAMPUS GYMNASIUM</div>
+        <div class="spot-eyebrow" id="spotEyebrow">GYMNASIUM</div>
         <div class="spot-title-row">
           <h1 class="spot-title" id="spotTitle">体育馆</h1>
         </div>
-        <p class="spot-subtitle" id="spotSubtitle">文体活动与赛事中心 · 南区文体广场东侧</p>
-        <div class="tag-row" id="spotTags"></div>
+        <p class="spot-subtitle hidden" id="spotSubtitle"></p>
+        <div class="tag-row hidden" id="spotTags"></div>
       </div>
     </article>
 
@@ -77,8 +64,8 @@
           <circle cx="12" cy="10" r="2.5" />
         </svg>
       </div>
-      <h2 class="state-title">正在确认您是否位于校园内</h2>
-      <p class="state-desc">本语音导览仅限校内实地参观时解锁播放。正在通过高精度 GPS（结合 Wi-Fi / 基站辅助定位）核验位置…</p>
+      <h2 class="state-title">正在获取位置…</h2>
+      <p class="state-desc">请允许浏览器获取当前位置，以开启校内语音导览。</p>
     </section>
 
     <!-- State: Blocked (Off-campus) -->
@@ -90,8 +77,8 @@
           <path d="M12 16h.01" />
         </svg>
       </div>
-      <h2 class="state-title">当前未处于校园导览范围内</h2>
-      <p class="state-desc">本语音导览仅限到校实地参观时收听，欢迎预约校园开放日，亲自走进校园体验。</p>
+      <h2 class="state-title">请在校园内收听</h2>
+      <p class="state-desc">当前不在西安铁一中国际课程中心参观范围内，欢迎到校实地体验。</p>
       <div class="distance-chip" id="blockedDistanceChip">距离校内围栏中心 --</div>
       <div class="btn-row">
         <button type="button" class="btn btn-primary" id="blockedRetryBtn">重新定位核验</button>
@@ -120,8 +107,8 @@
           <line x1="12" y1="17" x2="12.01" y2="17" />
         </svg>
       </div>
-      <h2 class="state-title" id="errorTitle">未能获取手机定位</h2>
-      <p class="state-desc" id="errorDesc">浏览器未授权定位权限，无法确认您是否在学校内。</p>
+      <h2 class="state-title" id="errorTitle">未能获取位置</h2>
+      <p class="state-desc" id="errorDesc">浏览器未授权定位权限，无法开启校内导览。</p>
       <ul class="tips-list" id="errorTips">
         <li>iPhone Safari：点击地址栏左侧“大小 / 锁”图标 → 网站设置 → 位置 → 允许</li>
         <li>微信内置浏览器：请检查手机系统设置 → 微信 → 位置权限是否已开启</li>
@@ -158,6 +145,8 @@
           </span>
           <button type="button" class="speed-btn" id="speedBtn">1.0x</button>
         </div>
+
+        <div class="voice-switcher hidden" id="voiceSwitcher" role="group" aria-label="切换讲解音色"></div>
 
         <div id="realPlayerWrap">
           <div class="player-main">
@@ -219,15 +208,12 @@
       </section>
     </div>
 
-    <footer class="page-footer">
-      <div id="footerModeText">静态演示模式 · 用于手机实地测试浏览器 GPS 电子围栏精度</div>
-    </footer>
   </div>
 
-  <!-- Floating GPS Lab Button -->
+  <!-- Floating Location Settings Button -->
   <button type="button" class="lab-fab" id="openLabBtn">
     <span class="lab-fab-dot pending" id="labFabDot"></span>
-    <span>GPS 定位测试实验室</span>
+    <span>定位设置</span>
   </button>
 
   <!-- Stamp Book Drawer -->
@@ -274,7 +260,7 @@
   <div class="backdrop hidden" id="labModal" role="dialog" aria-modal="true" aria-labelledby="labModalTitle">
     <div class="sheet">
       <div class="sheet-header">
-        <h2 class="sheet-title" id="labModalTitle">GPS 定位测试实验室</h2>
+        <h2 class="sheet-title" id="labModalTitle">定位设置</h2>
         <button type="button" class="icon-close" id="closeLabBtn" aria-label="关闭">&times;</button>
       </div>
       <div class="sheet-body">

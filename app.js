@@ -5,13 +5,14 @@
   var DATA = window.CAMPUS_DATA;
   var SERVER_MODE = Boolean(window.CAMPUS_SERVER_MODE);
 
-  var STORAGE_FENCE_KEY = 'campus_tour_fence_v1';
+  var STORAGE_FENCE_KEY = 'campus_tour_fence_v2';
   var STORAGE_STAMPS_KEY = 'campus_tour_stamps_v1';
 
   var params = new URLSearchParams(window.location.search);
   var isLockedView = params.get('lock') === '1';
   var entryMode = (params.get('entry') || 'qr').toLowerCase() === 'nfc' ? 'nfc' : 'qr';
   var currentSpotId = findSpot(params.get('spot')) ? params.get('spot') : DATA.spots[0].id;
+  var currentVoiceId = getDefaultVoiceId(findSpot(currentSpotId) || DATA.spots[0]);
 
   var fence = loadInitialFence();
   var stamps = loadStamps();
@@ -28,13 +29,8 @@
   var el = {
     schoolTitle: byId('schoolTitle'),
     entryBadge: byId('entryBadge'),
-    modeBadge: byId('modeBadge'),
     openStampBtn: byId('openStampBtn'),
     stampCountText: byId('stampCountText'),
-    statusBanner: byId('statusBanner'),
-    statusTitle: byId('statusTitle'),
-    statusDetail: byId('statusDetail'),
-    statusRetryBtn: byId('statusRetryBtn'),
     heroVisual: byId('heroVisual'),
     spotCodePill: byId('spotCodePill'),
     spotStampFlag: byId('spotStampFlag'),
@@ -66,6 +62,7 @@
     errorPasscodeError: byId('errorPasscodeError'),
     verifiedContent: byId('verifiedContent'),
     speedBtn: byId('speedBtn'),
+    voiceSwitcher: byId('voiceSwitcher'),
     realPlayerWrap: byId('realPlayerWrap'),
     placeholderAudioWrap: byId('placeholderAudioWrap'),
     playPauseBtn: byId('playPauseBtn'),
@@ -81,7 +78,6 @@
     transcriptList: byId('transcriptList'),
     stampCtaDesc: byId('stampCtaDesc'),
     ctaOpenStampBtn: byId('ctaOpenStampBtn'),
-    footerModeText: byId('footerModeText'),
     openLabBtn: byId('openLabBtn'),
     labFabDot: byId('labFabDot'),
     stampModal: byId('stampModal'),
@@ -140,6 +136,41 @@
 
   function getCurrentSpot() {
     return findSpot(currentSpotId) || DATA.spots[0];
+  }
+
+  function getDefaultVoiceId(spot) {
+    if (spot && Array.isArray(spot.voiceOptions) && spot.voiceOptions.length > 0) {
+      return spot.voiceOptions[0].id;
+    }
+    return spot ? spot.id : '';
+  }
+
+  function getActiveVoice(spot) {
+    if (spot && Array.isArray(spot.voiceOptions) && spot.voiceOptions.length > 0) {
+      for (var i = 0; i < spot.voiceOptions.length; i++) {
+        if (spot.voiceOptions[i].id === currentVoiceId) {
+          return spot.voiceOptions[i];
+        }
+      }
+      currentVoiceId = spot.voiceOptions[0].id;
+      return spot.voiceOptions[0];
+    }
+    return null;
+  }
+
+  function getEffectiveAudioUrl(spot) {
+    var voice = getActiveVoice(spot);
+    return voice ? voice.audioUrl : spot.audioUrl;
+  }
+
+  function getEffectiveDurationLabel(spot) {
+    var voice = getActiveVoice(spot);
+    return (voice && voice.durationLabel) || spot.durationLabel || '00:39';
+  }
+
+  function getEffectiveSegments(spot) {
+    var voice = getActiveVoice(spot);
+    return (voice && voice.segments) || spot.transcriptSegments || [];
   }
 
   function loadInitialFence() {
@@ -364,35 +395,101 @@
 
   function renderSpot() {
     var spot = getCurrentSpot();
+    currentVoiceId = getDefaultVoiceId(spot);
+
     el.spotCodePill.textContent = 'NO. ' + spot.code;
     el.spotEyebrow.textContent = spot.englishName;
     el.spotTitle.textContent = spot.name;
-    el.spotSubtitle.textContent = spot.subtitle + ' · ' + spot.locationHint;
+
+    var subParts = [];
+    if (spot.subtitle) subParts.push(spot.subtitle);
+    if (spot.locationHint) subParts.push(spot.locationHint);
+    if (subParts.length > 0) {
+      el.spotSubtitle.textContent = subParts.join(' · ');
+      el.spotSubtitle.classList.remove('hidden');
+    } else {
+      el.spotSubtitle.textContent = '';
+      el.spotSubtitle.classList.add('hidden');
+    }
 
     var existingSvg = el.heroVisual.querySelector('svg');
     if (existingSvg) existingSvg.remove();
     el.heroVisual.insertAdjacentHTML('afterbegin', buildSpotSvg(spot.id));
 
     el.spotTags.innerHTML = '';
-    for (var i = 0; i < spot.tags.length; i++) {
-      var span = document.createElement('span');
-      span.className = 'tag';
-      span.textContent = spot.tags[i];
-      el.spotTags.appendChild(span);
+    if (Array.isArray(spot.tags) && spot.tags.length > 0) {
+      for (var i = 0; i < spot.tags.length; i++) {
+        var span = document.createElement('span');
+        span.className = 'tag';
+        span.textContent = spot.tags[i];
+        el.spotTags.appendChild(span);
+      }
+      el.spotTags.classList.remove('hidden');
+    } else {
+      el.spotTags.classList.add('hidden');
     }
 
+    renderVoiceSwitcher(spot);
     renderTranscript(spot);
     renderAudioPlayer(spot);
     renderStampFlag();
-    document.title = spot.name + ' · 校园语音导览';
+    document.title = spot.name + ' · ' + DATA.schoolName;
+  }
+
+  function renderVoiceSwitcher(spot) {
+    el.voiceSwitcher.innerHTML = '';
+    if (!Array.isArray(spot.voiceOptions) || spot.voiceOptions.length <= 1) {
+      el.voiceSwitcher.classList.add('hidden');
+      return;
+    }
+
+    for (var i = 0; i < spot.voiceOptions.length; i++) {
+      (function (opt) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'voice-chip' + (opt.id === currentVoiceId ? ' active' : '');
+        btn.textContent = opt.label;
+        btn.addEventListener('click', function () {
+          selectVoice(opt.id);
+        });
+        el.voiceSwitcher.appendChild(btn);
+      })(spot.voiceOptions[i]);
+    }
+    el.voiceSwitcher.classList.remove('hidden');
+  }
+
+  function selectVoice(voiceId) {
+    var spot = getCurrentSpot();
+    if (!spot || !Array.isArray(spot.voiceOptions) || voiceId === currentVoiceId) return;
+    var wasPlaying = !el.guideAudio.paused;
+    currentVoiceId = voiceId;
+    renderVoiceSwitcher(spot);
+    renderTranscript(spot);
+
+    if (SERVER_MODE && !simulationMode && lastTelemetry && lastTelemetry.userWgs) {
+      verifyWithCoords(
+        lastTelemetry.userWgs.lat,
+        lastTelemetry.userWgs.lng,
+        lastTelemetry.accuracy,
+        lastTelemetry.elapsedMs,
+        { silentLog: true, autoPlay: wasPlaying }
+      );
+      return;
+    }
+
+    renderAudioPlayer(spot);
+    if (wasPlaying) {
+      attemptPlay();
+    }
   }
 
   function renderTranscript(spot) {
     el.transcriptList.innerHTML = '';
-    var hasAudio = Boolean(spot.audioUrl);
+    var hasAudio = Boolean(getEffectiveAudioUrl(spot));
+    var segments = getEffectiveSegments(spot);
     el.transcriptTip.textContent = hasAudio ? '点击段落可跳转播放' : '示例文字稿';
 
-    for (var i = 0; i < spot.transcriptSegments.length; i++) {
+    for (var i = 0; i < segments.length; i++) {
       (function (seg, idx) {
         var p = document.createElement('p');
         p.className = 'transcript-seg';
@@ -407,19 +504,20 @@
         }
         p.appendChild(document.createTextNode(seg.text));
         p.addEventListener('click', function () {
-          if (!spot.audioUrl) return;
+          if (!hasAudio) return;
           if (!el.guideAudio.src) return;
           el.guideAudio.currentTime = seg.start;
           attemptPlay();
         });
         el.transcriptList.appendChild(p);
-      })(spot.transcriptSegments[i], i);
+      })(segments[i], i);
     }
   }
 
   function renderAudioPlayer(spot) {
     resetAudioState();
-    if (!spot.audioUrl) {
+    var effectiveAudioUrl = getEffectiveAudioUrl(spot);
+    if (!effectiveAudioUrl) {
       el.realPlayerWrap.classList.add('hidden');
       el.speedBtn.classList.add('hidden');
       el.placeholderAudioWrap.classList.remove('hidden');
@@ -430,11 +528,11 @@
     el.placeholderAudioWrap.classList.add('hidden');
     el.realPlayerWrap.classList.remove('hidden');
     el.speedBtn.classList.remove('hidden');
-    el.durationLabel.textContent = spot.durationLabel || '00:39';
+    el.durationLabel.textContent = getEffectiveDurationLabel(spot);
     el.currentTimeLabel.textContent = '00:00';
     el.seekBar.value = '0';
 
-    var targetUrl = SERVER_MODE ? activeVerifiedAudioUrl : spot.audioUrl;
+    var targetUrl = SERVER_MODE ? activeVerifiedAudioUrl : effectiveAudioUrl;
     if (targetUrl && el.guideAudio.dataset.loadedUrl !== targetUrl) {
       el.guideAudio.src = targetUrl;
       el.guideAudio.dataset.loadedUrl = targetUrl;
@@ -472,12 +570,7 @@
     el.verifiedContent.classList.toggle('hidden', stateName !== 'verified');
   }
 
-  function setBanner(kind, title, detail, showRetry) {
-    el.statusBanner.className = 'status-banner ' + kind;
-    el.statusTitle.textContent = title;
-    el.statusDetail.textContent = detail;
-    el.statusRetryBtn.classList.toggle('hidden', !showRetry);
-
+  function setBanner(kind) {
     el.labFabDot.className = 'lab-fab-dot';
     if (kind === 'blocked' || kind === 'warning') {
       el.labFabDot.classList.add('fail');
@@ -552,12 +645,15 @@
       ? '模拟校内定位（' + distText + '）'
       : '距中心 ' + distText + ' · 精度 ' + accText;
 
-    setBanner('verified', meta.viaPasscode ? '已通过口令验证' : '已确认位于校园内', sourceLabel, true);
+    setBanner('verified');
     showOnlyState('verified');
     if (meta.audioUrl) {
       activeVerifiedAudioUrl = meta.audioUrl;
     }
     renderAudioPlayer(getCurrentSpot());
+    if (meta.autoPlay) {
+      attemptPlay();
+    }
     awardStamp(currentSpotId);
   }
 
@@ -626,6 +722,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           spotId: spot.id,
+          audioId: currentVoiceId || spot.id,
           lat: userWgsLat,
           lng: userWgsLng,
           accuracy: accuracy
@@ -647,7 +744,8 @@
             distanceMeters: body.distanceMeters,
             radiusMeters: body.radiusMeters,
             allowed: Boolean(body.allowed),
-            audioUrl: body.audioUrl || null
+            audioUrl: body.audioUrl || null,
+            autoPlay: Boolean(options.autoPlay)
           };
           lastTelemetry = telemetry;
           updateTelemetryUI(telemetry);
@@ -785,7 +883,11 @@
       fetch('/api/verify-location', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spotId: getCurrentSpot().id, passcode: code })
+        body: JSON.stringify({
+          spotId: getCurrentSpot().id,
+          audioId: currentVoiceId || getCurrentSpot().id,
+          passcode: code
+        })
       })
         .then(function (res) {
           return res.json();
@@ -1094,10 +1196,6 @@
     });
 
     // Retry buttons
-    el.statusRetryBtn.addEventListener('click', function () {
-      simulationMode = null;
-      runLocationCheck(false);
-    });
     el.blockedRetryBtn.addEventListener('click', function () {
       simulationMode = null;
       runLocationCheck(false);
@@ -1248,11 +1346,6 @@
   function init() {
     el.schoolTitle.textContent = DATA.schoolName;
     el.entryBadge.textContent = entryMode === 'nfc' ? 'NFC 碰一碰触发' : '二维码扫码触发';
-
-    if (SERVER_MODE) {
-      el.modeBadge.classList.remove('hidden');
-      el.footerModeText.textContent = '后端安全校验模式 · 服务端电子围栏 + 短期签名音频';
-    }
 
     if (isLockedView) {
       el.openLabBtn.classList.add('hidden');

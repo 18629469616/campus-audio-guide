@@ -11,10 +11,10 @@ const AUDIO_DIR = path.join(ROOT_DIR, 'assets', 'audio');
 
 const PORT = Number(process.env.PORT || 3000);
 const SCHOOL_FENCE = {
-  lat: Number(process.env.SCHOOL_LAT || 34.265),
-  lng: Number(process.env.SCHOOL_LNG || 108.954),
+  lat: Number(process.env.SCHOOL_LAT || 34.21518),
+  lng: Number(process.env.SCHOOL_LNG || 109.0139),
   radiusMeters: Number(process.env.SCHOOL_RADIUS_M || 500),
-  coordSystem: Geo.normalizeCoordSystem(process.env.SCHOOL_COORD_SYSTEM || 'GCJ02')
+  coordSystem: Geo.normalizeCoordSystem(process.env.SCHOOL_COORD_SYSTEM || 'WGS84')
 };
 const FALLBACK_PASSCODE = String(process.env.FALLBACK_PASSCODE || '2026');
 const AUDIO_TTL_SECONDS = Math.max(30, Number(process.env.AUDIO_TTL_SECONDS || 600));
@@ -255,6 +255,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     const spotId = isValidSpotId(body.spotId) ? body.spotId : 'gym';
+    const audioId = isValidSpotId(body.audioId) ? body.audioId : spotId;
 
     // Option 1: fallback passcode verification
     if (typeof body.passcode === 'string' && body.passcode.trim() !== '') {
@@ -263,11 +264,11 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const exp = Math.floor(Date.now() / 1000) + AUDIO_TTL_SECONDS;
-      const audioExists = fs.existsSync(path.join(AUDIO_DIR, `${spotId}.mp3`));
+      const audioExists = fs.existsSync(path.join(AUDIO_DIR, `${audioId}.mp3`));
       sendJson(res, 200, {
         allowed: true,
         viaPasscode: true,
-        audioUrl: audioExists ? `/api/audio/${spotId}?token=${encodeURIComponent(signAudioToken(spotId, exp))}` : null,
+        audioUrl: audioExists ? `/api/audio/${audioId}?token=${encodeURIComponent(signAudioToken(audioId, exp))}` : null,
         expiresAt: exp
       });
       return;
@@ -293,12 +294,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     const exp = Math.floor(Date.now() / 1000) + AUDIO_TTL_SECONDS;
-    const audioExists = fs.existsSync(path.join(AUDIO_DIR, `${spotId}.mp3`));
+    const audioExists = fs.existsSync(path.join(AUDIO_DIR, `${audioId}.mp3`));
     sendJson(res, 200, {
       allowed: true,
       distanceMeters: evaluation.distanceMeters,
       radiusMeters: evaluation.radiusMeters,
-      audioUrl: audioExists ? `/api/audio/${spotId}?token=${encodeURIComponent(signAudioToken(spotId, exp))}` : null,
+      audioUrl: audioExists ? `/api/audio/${audioId}?token=${encodeURIComponent(signAudioToken(audioId, exp))}` : null,
       expiresAt: exp
     });
     return;
