@@ -12,7 +12,6 @@
   var isLockedView = params.get('lock') === '1';
   var entryMode = (params.get('entry') || 'qr').toLowerCase() === 'nfc' ? 'nfc' : 'qr';
   var currentSpotId = findSpot(params.get('spot')) ? params.get('spot') : DATA.spots[0].id;
-  var currentVoiceId = getDefaultVoiceId(findSpot(currentSpotId) || DATA.spots[0]);
 
   var fence = loadInitialFence();
   var stamps = loadStamps();
@@ -62,7 +61,6 @@
     errorPasscodeError: byId('errorPasscodeError'),
     verifiedContent: byId('verifiedContent'),
     speedBtn: byId('speedBtn'),
-    voiceSwitcher: byId('voiceSwitcher'),
     realPlayerWrap: byId('realPlayerWrap'),
     placeholderAudioWrap: byId('placeholderAudioWrap'),
     playPauseBtn: byId('playPauseBtn'),
@@ -136,41 +134,6 @@
 
   function getCurrentSpot() {
     return findSpot(currentSpotId) || DATA.spots[0];
-  }
-
-  function getDefaultVoiceId(spot) {
-    if (spot && Array.isArray(spot.voiceOptions) && spot.voiceOptions.length > 0) {
-      return spot.voiceOptions[0].id;
-    }
-    return spot ? spot.id : '';
-  }
-
-  function getActiveVoice(spot) {
-    if (spot && Array.isArray(spot.voiceOptions) && spot.voiceOptions.length > 0) {
-      for (var i = 0; i < spot.voiceOptions.length; i++) {
-        if (spot.voiceOptions[i].id === currentVoiceId) {
-          return spot.voiceOptions[i];
-        }
-      }
-      currentVoiceId = spot.voiceOptions[0].id;
-      return spot.voiceOptions[0];
-    }
-    return null;
-  }
-
-  function getEffectiveAudioUrl(spot) {
-    var voice = getActiveVoice(spot);
-    return voice ? voice.audioUrl : spot.audioUrl;
-  }
-
-  function getEffectiveDurationLabel(spot) {
-    var voice = getActiveVoice(spot);
-    return (voice && voice.durationLabel) || spot.durationLabel || '00:39';
-  }
-
-  function getEffectiveSegments(spot) {
-    var voice = getActiveVoice(spot);
-    return (voice && voice.segments) || spot.transcriptSegments || [];
   }
 
   function loadInitialFence() {
@@ -395,7 +358,6 @@
 
   function renderSpot() {
     var spot = getCurrentSpot();
-    currentVoiceId = getDefaultVoiceId(spot);
 
     el.spotCodePill.textContent = 'NO. ' + spot.code;
     el.spotEyebrow.textContent = spot.englishName;
@@ -429,64 +391,16 @@
       el.spotTags.classList.add('hidden');
     }
 
-    renderVoiceSwitcher(spot);
     renderTranscript(spot);
     renderAudioPlayer(spot);
     renderStampFlag();
     document.title = spot.name + ' · ' + DATA.schoolName;
   }
 
-  function renderVoiceSwitcher(spot) {
-    el.voiceSwitcher.innerHTML = '';
-    if (!Array.isArray(spot.voiceOptions) || spot.voiceOptions.length <= 1) {
-      el.voiceSwitcher.classList.add('hidden');
-      return;
-    }
-
-    for (var i = 0; i < spot.voiceOptions.length; i++) {
-      (function (opt) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'voice-chip' + (opt.id === currentVoiceId ? ' active' : '');
-        btn.textContent = opt.label;
-        btn.addEventListener('click', function () {
-          selectVoice(opt.id);
-        });
-        el.voiceSwitcher.appendChild(btn);
-      })(spot.voiceOptions[i]);
-    }
-    el.voiceSwitcher.classList.remove('hidden');
-  }
-
-  function selectVoice(voiceId) {
-    var spot = getCurrentSpot();
-    if (!spot || !Array.isArray(spot.voiceOptions) || voiceId === currentVoiceId) return;
-    var wasPlaying = !el.guideAudio.paused;
-    currentVoiceId = voiceId;
-    renderVoiceSwitcher(spot);
-    renderTranscript(spot);
-
-    if (SERVER_MODE && !simulationMode && lastTelemetry && lastTelemetry.userWgs) {
-      verifyWithCoords(
-        lastTelemetry.userWgs.lat,
-        lastTelemetry.userWgs.lng,
-        lastTelemetry.accuracy,
-        lastTelemetry.elapsedMs,
-        { silentLog: true, autoPlay: wasPlaying }
-      );
-      return;
-    }
-
-    renderAudioPlayer(spot);
-    if (wasPlaying) {
-      attemptPlay();
-    }
-  }
-
   function renderTranscript(spot) {
     el.transcriptList.innerHTML = '';
-    var hasAudio = Boolean(getEffectiveAudioUrl(spot));
-    var segments = getEffectiveSegments(spot);
+    var hasAudio = Boolean(spot.audioUrl);
+    var segments = spot.transcriptSegments || [];
     el.transcriptTip.textContent = hasAudio ? '点击段落可跳转播放' : '示例文字稿';
 
     for (var i = 0; i < segments.length; i++) {
@@ -516,8 +430,7 @@
 
   function renderAudioPlayer(spot) {
     resetAudioState();
-    var effectiveAudioUrl = getEffectiveAudioUrl(spot);
-    if (!effectiveAudioUrl) {
+    if (!spot.audioUrl) {
       el.realPlayerWrap.classList.add('hidden');
       el.speedBtn.classList.add('hidden');
       el.placeholderAudioWrap.classList.remove('hidden');
@@ -528,11 +441,11 @@
     el.placeholderAudioWrap.classList.add('hidden');
     el.realPlayerWrap.classList.remove('hidden');
     el.speedBtn.classList.remove('hidden');
-    el.durationLabel.textContent = getEffectiveDurationLabel(spot);
+    el.durationLabel.textContent = spot.durationLabel || '00:42';
     el.currentTimeLabel.textContent = '00:00';
     el.seekBar.value = '0';
 
-    var targetUrl = SERVER_MODE ? activeVerifiedAudioUrl : effectiveAudioUrl;
+    var targetUrl = SERVER_MODE ? activeVerifiedAudioUrl : spot.audioUrl;
     if (targetUrl && el.guideAudio.dataset.loadedUrl !== targetUrl) {
       el.guideAudio.src = targetUrl;
       el.guideAudio.dataset.loadedUrl = targetUrl;
@@ -722,7 +635,6 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           spotId: spot.id,
-          audioId: currentVoiceId || spot.id,
           lat: userWgsLat,
           lng: userWgsLng,
           accuracy: accuracy
@@ -885,7 +797,6 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           spotId: getCurrentSpot().id,
-          audioId: currentVoiceId || getCurrentSpot().id,
           passcode: code
         })
       })
